@@ -1,0 +1,110 @@
+/* Design Tokens: Warm Paper (Light) & Warm Charcoal (Dark, strictly no pure black) */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Paper & Surface Palette */
+  --bg-paper: #F7F4EF;
+  --bg-paper-deep: #EFEAE0;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #FAF8F4;
+  --bg-subtle: #F2EDE4;
+  --bg-header-glass: rgba(247, 244, 239, 0.96);
+  --bg-nav-glass: rgba(255, 255, 255, 0.97);
+  --modal-backdrop: rgba(44, 43, 41, 0.42);
+
+  /* Typography Ink Palette */
+  --ink-primary: #2C2B29;
+  --ink-secondary: #625E56;
+  --ink-muted: #8E887E;
+  --ink-faint: #B5AFA6;
+
+  /* Borders & Hairlines */
+  --border: #E2DCD0;
+  --border-strong: #C9C1B2;
+  --border-focus: #354F44;
+
+  /* Primary Accent (Muted Forest Green) */
+  --accent-primary: #354F44;
+  --accent-primary-hover: #293F36;
+  --accent-soft: #E9EFEA;
+  --accent-soft-hover: #DCE7DE;
+  --accent-border: #B8C8BE;
+  --on-accent: #FFFFFF;
+
+  /* Low-Saturation Semantic Accents */
+  --accent-warn: #8C4B43;
+  --accent-warn-bg: #F5EAE7;
+  --accent-warn-hover: #ECDAD5;
+  --accent-warn-border: #DFC8C0;
+
+  --accent-amber: #8A683B;
+  --accent-amber-bg: #F5EFE4;
+  --accent-amber-border: #DFD2B8;
+
+  /* Typography (100% system local fonts, zero network requests) */
+  --font-serif: "Noto Serif TC", "Songti TC", "PMingLiU", Georgia, serif;
+  --font-sans: "Noto Sans TC", -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Spacing & Sizing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+
+  --container-max: 740px;
+  --bottom-nav-height: 60px;
+  --ease: 150ms ease;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Warm Charcoal Surface Palette */
+  --bg-paper: #1E1D1B;
+  --bg-paper-deep: #171614;
+  --bg-card: #282623;
+  --bg-card-hover: #302D2A;
+  --bg-subtle: #2F2D29;
+  --bg-header-glass: rgba(30, 29, 27, 0.96);
+  --bg-nav-glass: rgba(36, 34, 31, 0.97);
+  --modal-backdrop: rgba(18, 17, 15, 0.68);
+
+  /* Soft Off-White Ink Typography */
+  --ink-primary: #E6E2DC;
+  --ink-secondary: #B5AFA6;
+  --ink-muted: #8E887E;
+  --ink-faint: #6D6860;
+
+  /* Hairlines */
+  --border: #3A3733;
+  --border-strong: #4E4A44;
+  --border-focus: #6B9080;
+
+  /* Primary Accent (Muted Sage Green) */
+  --accent-primary: #6B9080;
+  --accent-primary-hover: #7EA393;
+  --accent-soft: #24312C;
+  --accent-soft-hover: #2C3C36;
+  --accent-border: #3E544A;
+  --on-accent: #1E1D1B;
+
+  /* Low-Saturation Semantic Accents for Dark Mode */
+  --accent-warn: #C98276;
+  --accent-warn-bg: #312422;
+  --accent-warn-hover: #3D2C29;
+  --accent-warn-border: #5A3E39;
+
+  --accent-amber: #C9A974;
+  --accent-amber-bg: #302A20;
+  --accent-amber-border: #554935;
+}
