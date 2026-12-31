@@ -1,4 +1,6 @@
-// Constants, Enums, and 2D Monochrome SVG Silhouettes
+// Constants, Default Categories/Specs, Enums, and 2D Monochrome SVG Silhouettes
+
+export const OTHER_TAG_ID = 'other';
 
 export const BEAUTY_CATEGORIES = [
   { id: 'base', label: '底妝' },
@@ -6,6 +8,8 @@ export const BEAUTY_CATEGORIES = [
   { id: 'skincare', label: '保養' },
   { id: 'other', label: '其他' }
 ];
+
+export const DEFAULT_BEAUTY_CATEGORIES = BEAUTY_CATEGORIES;
 
 export const BEAUTY_STATUSES = [
   { id: 'active', label: '服役中' },
@@ -27,6 +31,8 @@ export const PERIOD_SPECS = [
   { id: 'other', label: '其他' }
 ];
 
+export const DEFAULT_PERIOD_SPECS = PERIOD_SPECS;
+
 export const PERIOD_UNITS = ['包', '片'];
 
 export const BACKUP_REMINDER_DAYS = 14;
@@ -42,10 +48,12 @@ export const ICONS = {
   copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4M4 19h16"/></svg>',
-  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0l-4 4m4-4l4 4M4 19h16"/></svg>'
+  upload: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4m0 0l-4 4m4-4l4 4M4 19h16"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>'
 };
 
 export function labelOf(list, id, fallback = '其他') {
+  if (!Array.isArray(list)) return fallback;
   const found = list.find((item) => item.id === id);
   return found ? found.label : fallback;
 }

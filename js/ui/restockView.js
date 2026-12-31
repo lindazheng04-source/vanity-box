@@ -1,8 +1,9 @@
 // Restock View: Auto-Aggregated Almost-Empty Beauty + Below-Safety Period Essentials
-import { BEAUTY_CATEGORIES, ICONS, PERIOD_SPECS, labelOf } from '../constants.js';
+import { ICONS, labelOf } from '../constants.js';
 import {
   buildRestockPlainText,
   getRestockSummary,
+  getState,
   refillAllRestock,
   refillBeautyItem,
   refillPeriodItem
@@ -38,6 +39,7 @@ function fallbackCopy(text) {
 }
 
 export function renderRestockView(container) {
+  const { beautyCategories = [], periodSpecs = [] } = getState();
   const { beautyRestock, periodRestock, totalCount } = getRestockSummary();
   container.innerHTML = '';
 
@@ -140,7 +142,7 @@ export function renderRestockView(container) {
       badges.className = 'card-badges';
       const catTag = document.createElement('span');
       catTag.className = 'tag';
-      catTag.textContent = labelOf(BEAUTY_CATEGORIES, item.category);
+      catTag.textContent = labelOf(beautyCategories, item.category);
       const lvlTag = document.createElement('span');
       lvlTag.className = 'tag tag-warn';
       lvlTag.textContent = '快空瓶';
@@ -210,7 +212,7 @@ export function renderRestockView(container) {
       badges.className = 'card-badges';
       const specTag = document.createElement('span');
       specTag.className = 'tag tag-accent';
-      specTag.textContent = labelOf(PERIOD_SPECS, item.spec);
+      specTag.textContent = labelOf(periodSpecs, item.spec);
       const stockTag = document.createElement('span');
       stockTag.className = 'tag tag-warn';
       stockTag.textContent = `目前 ${item.quantity} / 安全線 ${item.safetyStock} ${item.unit}`;

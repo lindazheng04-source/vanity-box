@@ -534,6 +534,97 @@ button:disabled {
   opacity: 0.78;
 }
 
+.pill-manage {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background-color: transparent;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  transition: border-color var(--ease), color var(--ease), background-color var(--ease);
+}
+
+.pill-manage svg {
+  width: 13px;
+  height: 13px;
+}
+
+.pill-manage:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  background-color: var(--accent-soft);
+}
+
+/* Custom Category / Spec Manager */
+.tag-mgr-add {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+}
+
+.tag-mgr-add .input-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-mgr-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tag-mgr-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.tag-mgr-input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 9px;
+  background-color: var(--bg-paper);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: var(--ink-primary);
+  font-size: 0.85rem;
+}
+
+.tag-mgr-input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  background-color: var(--bg-card);
+}
+
+.tag-mgr-count {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.tag-mgr-protected {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  padding: 2px 6px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-xs);
+  white-space: nowrap;
+}
+
+.tag-mgr-note {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
 /* Cards */
 .card-list {
   display: flex;

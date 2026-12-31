@@ -1,5 +1,5 @@
-// Pure Reactive State Store for Vanity Box
-import { BACKUP_REMINDER_DAYS, BEAUTY_CATEGORIES, PERIOD_SPECS, labelOf } from './constants.js';
+// Pure Reactive State Store for Vanity Box (with Custom Categories & Specs)
+import { BACKUP_REMINDER_DAYS, OTHER_TAG_ID, labelOf } from './constants.js';
 import {
   createEmptyState,
   loadFromStorage,
@@ -34,6 +34,148 @@ export function getTodayISO() {
   return `${y}-${m}-${day}`;
 }
 
+function getValidBeautyCatIds() {
+  return new Set(state.beautyCategories.map((c) => c.id));
+}
+
+function getValidPeriodSpecIds() {
+  return new Set(state.periodSpecs.map((s) => s.id));
+}
+
+function makeTagId(prefix) {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function insertBeforeOther(list, newEntry) {
+  const idx = list.findIndex((t) => t.id === OTHER_TAG_ID);
+  if (idx === -1) return [...list, newEntry];
+  return [...list.slice(0, idx), newEntry, ...list.slice(idx)];
+}
+
+function mergeTagLists(existing, incoming) {
+  const existingIds = new Set(existing.map((t) => t.id));
+  let merged = existing.map((t) => ({ ...t }));
+  incoming.forEach((tag) => {
+    if (!existingIds.has(tag.id) && tag.id !== OTHER_TAG_ID) {
+      merged = insertBeforeOther(merged, { id: tag.id, label: tag.label });
+      existingIds.add(tag.id);
+    }
+  });
+  return merged;
+}
+
+// --- Custom Beauty Category Management ---
+export function addBeautyCategory(rawLabel) {
+  const label = typeof rawLabel === 'string' ? rawLabel.trim() : '';
+  if (!label) return { ok: false, error: '請輸入分類名稱' };
+  if (label.length > 20) return { ok: false, error: '分類名稱請控制在 20 字以內' };
+  const exists = state.beautyCategories.some(
+    (c) => c.label.toLowerCase() === label.toLowerCase()
+  );
+  if (exists) return { ok: false, error: `分類「${label}」已存在` };
+
+  const category = { id: makeTagId('bcat'), label };
+  state.beautyCategories = insertBeforeOther(state.beautyCategories, category);
+  emit();
+  return { ok: true, category };
+}
+
+export function renameBeautyCategory(id, rawLabel) {
+  const label = typeof rawLabel === 'string' ? rawLabel.trim() : '';
+  if (!label) return { ok: false, error: '分類名稱不能為空' };
+  if (label.length > 20) return { ok: false, error: '分類名稱請控制在 20 字以內' };
+  const target = state.beautyCategories.find((c) => c.id === id);
+  if (!target) return { ok: false, error: '找不到此分類' };
+  if (target.label === label) return { ok: true, category: target, unchanged: true };
+
+  const dup = state.beautyCategories.some(
+    (c) => c.id !== id && c.label.toLowerCase() === label.toLowerCase()
+  );
+  if (dup) return { ok: false, error: `分類「${label}」已存在` };
+
+  state.beautyCategories = state.beautyCategories.map((c) =>
+    c.id === id ? { ...c, label } : c
+  );
+  emit();
+  return { ok: true, category: { id, label } };
+}
+
+export function deleteBeautyCategory(id) {
+  if (id === OTHER_TAG_ID) {
+    return { ok: false, error: '「其他」為預設保底分類，不可刪除' };
+  }
+  const target = state.beautyCategories.find((c) => c.id === id);
+  if (!target) return { ok: false, error: '找不到此分類' };
+
+  let movedCount = 0;
+  state.beautyItems = state.beautyItems.map((item) => {
+    if (item.category === id) {
+      movedCount += 1;
+      return { ...item, category: OTHER_TAG_ID };
+    }
+    return item;
+  });
+  state.beautyCategories = state.beautyCategories.filter((c) => c.id !== id);
+  emit();
+  return { ok: true, deletedLabel: target.label, movedCount };
+}
+
+// --- Custom Period Spec Management ---
+export function addPeriodSpec(rawLabel) {
+  const label = typeof rawLabel === 'string' ? rawLabel.trim() : '';
+  if (!label) return { ok: false, error: '請輸入規格名稱' };
+  if (label.length > 20) return { ok: false, error: '規格名稱請控制在 20 字以內' };
+  const exists = state.periodSpecs.some(
+    (s) => s.label.toLowerCase() === label.toLowerCase()
+  );
+  if (exists) return { ok: false, error: `規格「${label}」已存在` };
+
+  const spec = { id: makeTagId('pspec'), label };
+  state.periodSpecs = insertBeforeOther(state.periodSpecs, spec);
+  emit();
+  return { ok: true, spec };
+}
+
+export function renamePeriodSpec(id, rawLabel) {
+  const label = typeof rawLabel === 'string' ? rawLabel.trim() : '';
+  if (!label) return { ok: false, error: '規格名稱不能為空' };
+  if (label.length > 20) return { ok: false, error: '規格名稱請控制在 20 字以內' };
+  const target = state.periodSpecs.find((s) => s.id === id);
+  if (!target) return { ok: false, error: '找不到此規格' };
+  if (target.label === label) return { ok: true, spec: target, unchanged: true };
+
+  const dup = state.periodSpecs.some(
+    (s) => s.id !== id && s.label.toLowerCase() === label.toLowerCase()
+  );
+  if (dup) return { ok: false, error: `規格「${label}」已存在` };
+
+  state.periodSpecs = state.periodSpecs.map((s) =>
+    s.id === id ? { ...s, label } : s
+  );
+  emit();
+  return { ok: true, spec: { id, label } };
+}
+
+export function deletePeriodSpec(id) {
+  if (id === OTHER_TAG_ID) {
+    return { ok: false, error: '「其他」為預設保底規格，不可刪除' };
+  }
+  const target = state.periodSpecs.find((s) => s.id === id);
+  if (!target) return { ok: false, error: '找不到此規格' };
+
+  let movedCount = 0;
+  state.periodItems = state.periodItems.map((item) => {
+    if (item.spec === id) {
+      movedCount += 1;
+      return { ...item, spec: OTHER_TAG_ID };
+    }
+    return item;
+  });
+  state.periodSpecs = state.periodSpecs.filter((s) => s.id !== id);
+  emit();
+  return { ok: true, deletedLabel: target.label, movedCount };
+}
+
 /**
  * Evaluate expiry status from YYYY-MM (treated as end of that month).
  * Returns { status: 'none' | 'ok' | 'soon' | 'expired', daysLeft: number | null }
@@ -43,7 +185,6 @@ export function getExpiryStatus(expiryMonth) {
     return { status: 'none', daysLeft: null };
   }
   const [y, m] = expiryMonth.split('-').map(Number);
-  // Last day of expiryMonth (local 23:59:59)
   const endOfMonth = new Date(y, m, 0, 23, 59, 59, 999);
   const now = new Date();
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -85,7 +226,7 @@ export function buildRestockPlainText() {
     lines.push('');
     lines.push('▸ 彩妝與保養（快空瓶）');
     beautyRestock.forEach((item) => {
-      const cat = labelOf(BEAUTY_CATEGORIES, item.category);
+      const cat = labelOf(state.beautyCategories, item.category);
       const notePart = item.note ? `（${item.note}）` : '';
       lines.push(`- [${cat}] ${item.name}${notePart}`);
     });
@@ -94,7 +235,7 @@ export function buildRestockPlainText() {
     lines.push('');
     lines.push('▸ 生理期必需品（低於安全庫存）');
     periodRestock.forEach((item) => {
-      const spec = labelOf(PERIOD_SPECS, item.spec);
+      const spec = labelOf(state.periodSpecs, item.spec);
       const need = Math.max(1, item.safetyStock - item.quantity);
       const notePart = item.note ? `（${item.note}）` : '';
       lines.push(`- [${spec}] ${item.name}：目前 ${item.quantity} ${item.unit}（建議補 ${need} ${item.unit}）${notePart}`);
@@ -105,7 +246,7 @@ export function buildRestockPlainText() {
 
 // --- Beauty CRUD & Actions ---
 export function addBeautyItem(data) {
-  const item = normalizeBeautyItem(data);
+  const item = normalizeBeautyItem(data, getValidBeautyCatIds());
   if (!item) return null;
   if (item.status === 'finished' && !item.finishedAt) {
     item.finishedAt = getTodayISO();
@@ -117,9 +258,13 @@ export function addBeautyItem(data) {
 
 export function updateBeautyItem(id, patch) {
   let updated = null;
+  const validCatIds = getValidBeautyCatIds();
   state.beautyItems = state.beautyItems.map((item) => {
     if (item.id !== id) return item;
-    const merged = normalizeBeautyItem({ ...item, ...patch, id: item.id, createdAt: item.createdAt });
+    const merged = normalizeBeautyItem(
+      { ...item, ...patch, id: item.id, createdAt: item.createdAt },
+      validCatIds
+    );
     if (!merged) return item;
     if (merged.status === 'finished' && !merged.finishedAt) {
       merged.finishedAt = getTodayISO();
@@ -168,7 +313,7 @@ export function deleteBeautyItem(id) {
 
 // --- Period CRUD & Actions ---
 export function addPeriodItem(data) {
-  const item = normalizePeriodItem(data);
+  const item = normalizePeriodItem(data, getValidPeriodSpecIds());
   if (!item) return null;
   state.periodItems = [item, ...state.periodItems];
   emit();
@@ -177,9 +322,13 @@ export function addPeriodItem(data) {
 
 export function updatePeriodItem(id, patch) {
   let updated = null;
+  const validSpecIds = getValidPeriodSpecIds();
   state.periodItems = state.periodItems.map((item) => {
     if (item.id !== id) return item;
-    const merged = normalizePeriodItem({ ...item, ...patch, id: item.id, createdAt: item.createdAt });
+    const merged = normalizePeriodItem(
+      { ...item, ...patch, id: item.id, createdAt: item.createdAt },
+      validSpecIds
+    );
     if (!merged) return item;
     updated = merged;
     return merged;
@@ -269,6 +418,9 @@ export function getBackupReminderStatus() {
 
 export function importBackupState(incoming, mode = 'replace') {
   if (mode === 'merge') {
+    state.beautyCategories = mergeTagLists(state.beautyCategories, incoming.beautyCategories);
+    state.periodSpecs = mergeTagLists(state.periodSpecs, incoming.periodSpecs);
+
     const existingBeautyIds = new Set(state.beautyItems.map((x) => x.id));
     const existingPeriodIds = new Set(state.periodItems.map((x) => x.id));
     const newBeauty = incoming.beautyItems.filter((x) => !existingBeautyIds.has(x.id));
@@ -281,6 +433,8 @@ export function importBackupState(incoming, mode = 'replace') {
   } else {
     state = {
       ...createEmptyState(),
+      beautyCategories: incoming.beautyCategories,
+      periodSpecs: incoming.periodSpecs,
       beautyItems: incoming.beautyItems,
       periodItems: incoming.periodItems,
       lastBackupAt: incoming.lastBackupAt || null
@@ -304,9 +458,12 @@ export function loadSampleData() {
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
   };
   const today = getTodayISO();
+  const baseState = createEmptyState();
+  const validCatIds = new Set(baseState.beautyCategories.map((c) => c.id));
+  const validSpecIds = new Set(baseState.periodSpecs.map((s) => s.id));
 
   state = {
-    ...createEmptyState(),
+    ...baseState,
     beautyItems: [
       normalizeBeautyItem({
         name: '清爽保濕防曬凝乳 SPF50+',
@@ -316,7 +473,7 @@ export function loadSampleData() {
         openedDate: `${y}-${pad2(Math.max(1, m - 2))}-10`,
         expiryMonth: formatYM(y, m + 1),
         note: '日常通勤用，不泛白，準備補貨'
-      }),
+      }, validCatIds),
       normalizeBeautyItem({
         name: '神經醯胺修護乳液',
         category: 'skincare',
@@ -325,7 +482,7 @@ export function loadSampleData() {
         openedDate: today,
         expiryMonth: formatYM(y, m + 8),
         note: '夜間保濕，溫和不刺激'
-      }),
+      }, validCatIds),
       normalizeBeautyItem({
         name: '低飽和玫瑰潤色護唇膏',
         category: 'eye_lip',
@@ -334,7 +491,7 @@ export function loadSampleData() {
         openedDate: `${y - 1}-${pad2(m)}-05`,
         expiryMonth: formatYM(y, m),
         note: '放隨身包裡，記得留意效期'
-      }),
+      }, validCatIds),
       normalizeBeautyItem({
         name: '溫和胺基酸潔顏慕斯（補充罐）',
         category: 'skincare',
@@ -343,7 +500,7 @@ export function loadSampleData() {
         openedDate: '',
         expiryMonth: formatYM(y + 1, m + 4),
         note: '放在浴室櫃底層'
-      }),
+      }, validCatIds),
       normalizeBeautyItem({
         name: '維他命 C 透亮精華 30ml',
         category: 'skincare',
@@ -353,7 +510,7 @@ export function loadSampleData() {
         expiryMonth: formatYM(y, m + 2),
         finishedAt: today,
         note: '穩定好用，會回購'
-      })
+      }, validCatIds)
     ].filter(Boolean),
     periodItems: [
       normalizePeriodItem({
@@ -363,7 +520,7 @@ export function loadSampleData() {
         unit: '包',
         safetyStock: 2,
         note: '每包 16 片，無香款'
-      }),
+      }, validSpecIds),
       normalizePeriodItem({
         name: '夜用加長 35cm',
         spec: 'night',
@@ -371,7 +528,7 @@ export function loadSampleData() {
         unit: '包',
         safetyStock: 1,
         note: '量多第 1～2 晚必備'
-      }),
+      }, validSpecIds),
       normalizePeriodItem({
         name: '安心褲（M-L）',
         spec: 'extra_long',
@@ -379,7 +536,7 @@ export function loadSampleData() {
         unit: '片',
         safetyStock: 4,
         note: '外出過夜或量多夜用'
-      }),
+      }, validSpecIds),
       normalizePeriodItem({
         name: '透氣無香護墊 15cm',
         spec: 'liner',
@@ -387,7 +544,7 @@ export function loadSampleData() {
         unit: '包',
         safetyStock: 1,
         note: '生理期前後備用'
-      })
+      }, validSpecIds)
     ].filter(Boolean)
   };
   emit();

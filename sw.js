@@ -1,5 +1,5 @@
 // Offline Service Worker for Vanity Box (zero network dependencies)
-const CACHE_NAME = 'vanity-box-v1';
+const CACHE_NAME = 'vanity-box-v2';
 const ASSETS = [
   './',
   './index.html',

@@ -1,25 +1,60 @@
 // LocalStorage Persistence, Backwards-Compatible Normalizer & JSON Backup I/O
 import {
-  BEAUTY_CATEGORIES,
   BEAUTY_LEVELS,
   BEAUTY_STATUSES,
-  PERIOD_SPECS,
+  DEFAULT_BEAUTY_CATEGORIES,
+  DEFAULT_PERIOD_SPECS,
+  OTHER_TAG_ID,
   PERIOD_UNITS
 } from './constants.js';
 
 export const STORAGE_KEY = 'vanity_box_data_v1';
 export const APP_ID = 'vanity-box';
 
-const VALID_BEAUTY_CATS = new Set(BEAUTY_CATEGORIES.map((c) => c.id));
 const VALID_BEAUTY_STATUS = new Set(BEAUTY_STATUSES.map((s) => s.id));
 const VALID_BEAUTY_LEVEL = new Set(BEAUTY_LEVELS.map((l) => l.id));
-const VALID_PERIOD_SPECS = new Set(PERIOD_SPECS.map((p) => p.id));
 const VALID_PERIOD_UNITS = new Set(PERIOD_UNITS);
+
+export function cloneTagList(list) {
+  return list.map((item) => ({ id: item.id, label: item.label }));
+}
+
+export function normalizeTagList(rawList, defaults) {
+  if (!Array.isArray(rawList) || rawList.length === 0) {
+    return cloneTagList(defaults);
+  }
+
+  const seenIds = new Set();
+  const regular = [];
+  let otherEntry = null;
+
+  rawList.forEach((raw) => {
+    if (!raw || typeof raw !== 'object') return;
+    const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+    const label = typeof raw.label === 'string' ? raw.label.trim() : '';
+    if (!id || !label || seenIds.has(id)) return;
+    seenIds.add(id);
+    if (id === OTHER_TAG_ID) {
+      otherEntry = { id: OTHER_TAG_ID, label };
+    } else {
+      regular.push({ id, label });
+    }
+  });
+
+  if (regular.length === 0 && !otherEntry) {
+    return cloneTagList(defaults);
+  }
+
+  regular.push(otherEntry || { id: OTHER_TAG_ID, label: '其他' });
+  return regular;
+}
 
 export function createEmptyState() {
   return {
     _app: APP_ID,
-    version: 1,
+    version: 2,
+    beautyCategories: cloneTagList(DEFAULT_BEAUTY_CATEGORIES),
+    periodSpecs: cloneTagList(DEFAULT_PERIOD_SPECS),
     beautyItems: [],
     periodItems: [],
     lastBackupAt: null,
@@ -45,12 +80,14 @@ function cleanMonth(val) {
   return '';
 }
 
-export function normalizeBeautyItem(raw) {
+export function normalizeBeautyItem(raw, validCategoryIds = null) {
   if (!raw || typeof raw !== 'object') return null;
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!name) return null;
 
-  const category = VALID_BEAUTY_CATS.has(raw.category) ? raw.category : 'other';
+  const validCats = validCategoryIds || new Set(DEFAULT_BEAUTY_CATEGORIES.map((c) => c.id));
+  const rawCat = typeof raw.category === 'string' ? raw.category.trim() : '';
+  const category = validCats.has(rawCat) ? rawCat : OTHER_TAG_ID;
   const status = VALID_BEAUTY_STATUS.has(raw.status) ? raw.status : 'active';
   const level = VALID_BEAUTY_LEVEL.has(raw.level) ? raw.level : 'plenty';
 
@@ -68,12 +105,14 @@ export function normalizeBeautyItem(raw) {
   };
 }
 
-export function normalizePeriodItem(raw) {
+export function normalizePeriodItem(raw, validSpecIds = null) {
   if (!raw || typeof raw !== 'object') return null;
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (!name) return null;
 
-  const spec = VALID_PERIOD_SPECS.has(raw.spec) ? raw.spec : 'other';
+  const validSpecs = validSpecIds || new Set(DEFAULT_PERIOD_SPECS.map((p) => p.id));
+  const rawSpec = typeof raw.spec === 'string' ? raw.spec.trim() : '';
+  const spec = validSpecs.has(rawSpec) ? rawSpec : OTHER_TAG_ID;
   const unit = VALID_PERIOD_UNITS.has(raw.unit) ? raw.unit : '包';
   const qtyNum = Number(raw.quantity);
   const safetyNum = Number(raw.safetyStock);
@@ -92,16 +131,24 @@ export function normalizePeriodItem(raw) {
 
 export function normalizeState(raw) {
   if (!raw || typeof raw !== 'object') return createEmptyState();
+
+  const beautyCategories = normalizeTagList(raw.beautyCategories, DEFAULT_BEAUTY_CATEGORIES);
+  const periodSpecs = normalizeTagList(raw.periodSpecs, DEFAULT_PERIOD_SPECS);
+  const validCatIds = new Set(beautyCategories.map((c) => c.id));
+  const validSpecIds = new Set(periodSpecs.map((s) => s.id));
+
   const beautyList = Array.isArray(raw.beautyItems)
-    ? raw.beautyItems.map(normalizeBeautyItem).filter(Boolean)
+    ? raw.beautyItems.map((item) => normalizeBeautyItem(item, validCatIds)).filter(Boolean)
     : [];
   const periodList = Array.isArray(raw.periodItems)
-    ? raw.periodItems.map(normalizePeriodItem).filter(Boolean)
+    ? raw.periodItems.map((item) => normalizePeriodItem(item, validSpecIds)).filter(Boolean)
     : [];
 
   return {
     _app: APP_ID,
-    version: 1,
+    version: 2,
+    beautyCategories,
+    periodSpecs,
     beautyItems: beautyList,
     periodItems: periodList,
     lastBackupAt: typeof raw.lastBackupAt === 'string' ? raw.lastBackupAt : null,
@@ -141,10 +188,12 @@ export function exportBackupJSON(state) {
   const filename = `vanity-box-backup-${dateStr}.json`;
   const payload = {
     _app: APP_ID,
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     lastBackupAt: state.lastBackupAt,
     updatedAt: state.updatedAt,
+    beautyCategories: state.beautyCategories,
+    periodSpecs: state.periodSpecs,
     beautyItems: state.beautyItems,
     periodItems: state.periodItems
   };
@@ -166,7 +215,8 @@ function detectWrongApp(parsed) {
     const appNames = {
       'ink-ledger': '墨跡帳',
       'paper-bujo': '紙上收件匣',
-      'reading-bookmark': '斷點書籤'
+      'reading-bookmark': '斷點書籤',
+      'pantry-stock': '日用品庫存'
     };
     return appNames[parsed._app] || parsed._app;
   }
@@ -202,7 +252,12 @@ export function parseBackupText(text) {
     return { ok: false, error: `這份備份檔屬於「${wrongApp}」，請改至對應工具匯入。` };
   }
 
-  const hasValidKey = Array.isArray(parsed.beautyItems) || Array.isArray(parsed.periodItems);
+  const hasValidKey =
+    Array.isArray(parsed.beautyItems) ||
+    Array.isArray(parsed.periodItems) ||
+    Array.isArray(parsed.beautyCategories) ||
+    Array.isArray(parsed.periodSpecs);
+
   if (!hasValidKey) {
     return { ok: false, error: '找不到有效的彩妝保養或生理期庫存資料。' };
   }

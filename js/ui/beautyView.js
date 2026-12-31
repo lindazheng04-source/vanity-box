@@ -1,10 +1,5 @@
-// Beauty & Skincare View: Opened Date, Expiry Badge, 3-Step Remaining Level & Finished Archive
-import {
-  BEAUTY_CATEGORIES,
-  BEAUTY_LEVELS,
-  ICONS,
-  labelOf
-} from '../constants.js';
+// Beauty & Skincare View: Custom Categories, Opened Date, Expiry Badge, 3-Step Level & Archive
+import { BEAUTY_LEVELS, ICONS, labelOf } from '../constants.js';
 import {
   deleteBeautyItem,
   getExpiryStatus,
@@ -15,15 +10,19 @@ import {
   restoreBeautyActive,
   setBeautyLevel
 } from '../store.js';
-import { openBeautyModal, openConfirmModal } from './modal.js';
+import { openBeautyModal, openConfirmModal, openTagManagerModal } from './modal.js';
 import { showToast } from './toast.js';
 
 let selectedCategory = 'all';
-let selectedStatus = 'in_use'; // 'in_use' (active + unopened) | 'active' | 'unopened' | 'all'
+let selectedStatus = 'in_use'; // 'in_use' (active + unopened) | 'active' | 'unopened'
 
 export function renderBeautyView(container) {
-  const { beautyItems = [] } = getState();
+  const { beautyItems = [], beautyCategories = [] } = getState();
   container.innerHTML = '';
+
+  if (selectedCategory !== 'all' && !beautyCategories.some((c) => c.id === selectedCategory)) {
+    selectedCategory = 'all';
+  }
 
   const activeItems = beautyItems.filter((i) => i.status === 'active');
   const unopenedItems = beautyItems.filter((i) => i.status === 'unopened');
@@ -75,16 +74,22 @@ export function renderBeautyView(container) {
     addBtn.textContent = '新增第一件品項';
     addBtn.addEventListener('click', () => openBeautyModal(null));
 
+    const manageBtn = document.createElement('button');
+    manageBtn.type = 'button';
+    manageBtn.className = 'btn btn-secondary btn-sm';
+    manageBtn.textContent = '管理分類';
+    manageBtn.addEventListener('click', () => openTagManagerModal('beauty'));
+
     const sampleBtn = document.createElement('button');
     sampleBtn.type = 'button';
-    sampleBtn.className = 'btn btn-secondary btn-sm';
+    sampleBtn.className = 'btn btn-ghost btn-sm';
     sampleBtn.textContent = '載入範例資料試用';
     sampleBtn.addEventListener('click', () => {
       loadSampleData();
       showToast('已載入範例資料');
     });
 
-    actions.append(addBtn, sampleBtn);
+    actions.append(addBtn, manageBtn, sampleBtn);
     empty.appendChild(actions);
     container.appendChild(empty);
     return;
@@ -134,7 +139,7 @@ export function renderBeautyView(container) {
 
   const catPills = [
     { id: 'all', label: '全部', count: poolForCounts.length },
-    ...BEAUTY_CATEGORIES.map((c) => ({
+    ...beautyCategories.map((c) => ({
       id: c.id,
       label: c.label,
       count: poolForCounts.filter((i) => i.category === c.id).length
@@ -144,13 +149,27 @@ export function renderBeautyView(container) {
     const pill = document.createElement('button');
     pill.type = 'button';
     pill.className = `pill${selectedCategory === opt.id ? ' is-active' : ''}`;
-    pill.innerHTML = `${opt.label} <span class="pill-count">${opt.count}</span>`;
+    const lblSpan = document.createElement('span');
+    lblSpan.textContent = opt.label;
+    const cntSpan = document.createElement('span');
+    cntSpan.className = 'pill-count';
+    cntSpan.textContent = String(opt.count);
+    pill.append(lblSpan, cntSpan);
     pill.addEventListener('click', () => {
       selectedCategory = opt.id;
       renderBeautyView(container);
     });
     catRow.appendChild(pill);
   });
+
+  const manageCatBtn = document.createElement('button');
+  manageCatBtn.type = 'button';
+  manageCatBtn.className = 'pill-manage';
+  manageCatBtn.id = 'manage-beauty-cats-btn';
+  manageCatBtn.innerHTML = `${ICONS.sliders}<span>管理分類</span>`;
+  manageCatBtn.addEventListener('click', () => openTagManagerModal('beauty'));
+  catRow.appendChild(manageCatBtn);
+
   filterPanel.appendChild(catRow);
   container.appendChild(filterPanel);
 
@@ -205,7 +224,7 @@ export function renderBeautyView(container) {
 
       const catTag = document.createElement('span');
       catTag.className = 'tag';
-      catTag.textContent = labelOf(BEAUTY_CATEGORIES, item.category);
+      catTag.textContent = labelOf(beautyCategories, item.category);
       badges.appendChild(catTag);
 
       const statusTag = document.createElement('span');
@@ -371,7 +390,7 @@ export function renderBeautyView(container) {
       name.className = 'archive-name';
       name.textContent = item.name;
 
-      const metaParts = [labelOf(BEAUTY_CATEGORIES, item.category)];
+      const metaParts = [labelOf(beautyCategories, item.category)];
       if (item.openedDate) metaParts.push(`開封 ${item.openedDate}`);
       if (item.finishedAt) metaParts.push(`空瓶 ${item.finishedAt}`);
       if (item.note) metaParts.push(item.note);

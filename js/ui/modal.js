@@ -1,16 +1,22 @@
-// Accessible Paper Modal Sheet: Add/Edit Beauty, Add/Edit Period, and Confirm
+// Accessible Paper Modal Sheet: Add/Edit Beauty, Add/Edit Period, Tag Manager, and Confirm
 import {
-  BEAUTY_CATEGORIES,
   BEAUTY_LEVELS,
   BEAUTY_STATUSES,
   ICONS,
-  PERIOD_SPECS,
+  OTHER_TAG_ID,
   PERIOD_UNITS
 } from '../constants.js';
 import {
+  addBeautyCategory,
   addBeautyItem,
   addPeriodItem,
+  addPeriodSpec,
+  deleteBeautyCategory,
+  deletePeriodSpec,
+  getState,
   getTodayISO,
+  renameBeautyCategory,
+  renamePeriodSpec,
   updateBeautyItem,
   updatePeriodItem
 } from '../store.js';
@@ -140,11 +146,188 @@ function makeField(labelText, controlEl, hintText = '') {
   return wrap;
 }
 
+export function openTagManagerModal(kind = 'beauty') {
+  const isBeauty = kind === 'beauty';
+  const titleText = isBeauty ? '管理彩妝保養分類' : '管理生理期規格標籤';
+  const placeholderText = isBeauty
+    ? '新增分類，例如：防曬、卸妝、香水、身體護理、護髮'
+    : '新增規格，例如：安心褲、液體衛生巾、棉條、暖宮貼';
+  const unitLabel = isBeauty ? '件' : '種';
+
+  let confirmDeleteId = null;
+
+  openSheet(
+    titleText,
+    (body) => {
+      const addForm = document.createElement('form');
+      addForm.className = 'tag-mgr-add';
+      addForm.autocomplete = 'off';
+
+      const newInput = document.createElement('input');
+      newInput.type = 'text';
+      newInput.className = 'input-field';
+      newInput.maxLength = 20;
+      newInput.placeholder = placeholderText;
+      newInput.setAttribute('aria-label', isBeauty ? '新增分類名稱' : '新增規格名稱');
+
+      const addBtn = document.createElement('button');
+      addBtn.type = 'submit';
+      addBtn.className = 'btn btn-primary btn-sm';
+      addBtn.textContent = '新增';
+
+      addForm.append(newInput, addBtn);
+
+      const note = document.createElement('p');
+      note.className = 'tag-mgr-note';
+      note.textContent = isBeauty
+        ? '直接修改名稱後按 Enter 或點擊「改名」即可更新；刪除底下仍有品項的分類時，品項會自動歸入「其他」。'
+        : '直接修改名稱後按 Enter 或點擊「改名」即可更新；刪除底下仍有品項的規格時，品項會自動歸入「其他」。';
+
+      const listEl = document.createElement('div');
+      listEl.className = 'tag-mgr-list';
+
+      function renderRows() {
+        const state = getState();
+        const tags = isBeauty ? state.beautyCategories : state.periodSpecs;
+        const items = isBeauty ? state.beautyItems : state.periodItems;
+        listEl.innerHTML = '';
+
+        tags.forEach((tag) => {
+          const isOther = tag.id === OTHER_TAG_ID;
+          const itemCount = items.filter((item) =>
+            isBeauty ? item.category === tag.id : item.spec === tag.id
+          ).length;
+
+          const row = document.createElement('div');
+          row.className = 'tag-mgr-row';
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'tag-mgr-input';
+          input.maxLength = 20;
+          input.value = tag.label;
+          input.setAttribute('aria-label', `${tag.label} 名稱`);
+          if (isOther) {
+            input.readOnly = true;
+            input.tabIndex = -1;
+          }
+
+          const countSpan = document.createElement('span');
+          countSpan.className = 'tag-mgr-count';
+          countSpan.textContent = `${itemCount} ${unitLabel}`;
+
+          row.append(input, countSpan);
+
+          if (isOther) {
+            const prot = document.createElement('span');
+            prot.className = 'tag-mgr-protected';
+            prot.textContent = '預設保底';
+            row.appendChild(prot);
+          } else {
+            const commitRename = () => {
+              const res = isBeauty
+                ? renameBeautyCategory(tag.id, input.value)
+                : renamePeriodSpec(tag.id, input.value);
+              if (!res.ok) {
+                showToast(res.error);
+                input.value = tag.label;
+              } else if (!res.unchanged) {
+                showToast(`已更名為「${input.value.trim()}」`);
+                renderRows();
+              }
+            };
+
+            input.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commitRename();
+              }
+            });
+
+            const renameBtn = document.createElement('button');
+            renameBtn.type = 'button';
+            renameBtn.className = 'btn btn-secondary btn-xs';
+            renameBtn.textContent = '改名';
+            renameBtn.addEventListener('click', commitRename);
+
+            const isConfirming = confirmDeleteId === tag.id;
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = `btn btn-xs ${isConfirming ? 'btn-warn' : 'btn-ghost'}`;
+            delBtn.textContent = isConfirming
+              ? (itemCount > 0 ? `確認(${itemCount}歸入其他)` : '確認刪除')
+              : '刪除';
+            delBtn.addEventListener('click', () => {
+              if (itemCount > 0 && confirmDeleteId !== tag.id) {
+                confirmDeleteId = tag.id;
+                renderRows();
+                return;
+              }
+              confirmDeleteId = null;
+              const res = isBeauty
+                ? deleteBeautyCategory(tag.id)
+                : deletePeriodSpec(tag.id);
+              if (!res.ok) {
+                showToast(res.error);
+                return;
+              }
+              if (res.movedCount > 0) {
+                showToast(`已刪除「${res.deletedLabel}」，原有 ${res.movedCount} ${unitLabel}品項已歸入「其他」`, 3400);
+              } else {
+                showToast(`已刪除「${res.deletedLabel}」`);
+              }
+              renderRows();
+            });
+
+            row.append(renameBtn, delBtn);
+          }
+
+          listEl.appendChild(row);
+        });
+      }
+
+      addForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        confirmDeleteId = null;
+        const res = isBeauty
+          ? addBeautyCategory(newInput.value)
+          : addPeriodSpec(newInput.value);
+        if (!res.ok) {
+          showToast(res.error);
+          newInput.focus();
+          return;
+        }
+        const created = isBeauty ? res.category.label : res.spec.label;
+        newInput.value = '';
+        showToast(`已新增「${created}」`);
+        renderRows();
+        newInput.focus();
+      });
+
+      body.append(addForm, note, listEl);
+      renderRows();
+    },
+    (footer) => {
+      const doneBtn = document.createElement('button');
+      doneBtn.type = 'button';
+      doneBtn.className = 'btn btn-primary btn-sm';
+      doneBtn.textContent = '完成';
+      doneBtn.addEventListener('click', closeModal);
+      footer.appendChild(doneBtn);
+    }
+  );
+}
+
 export function openBeautyModal(existingItem = null) {
   const isEdit = Boolean(existingItem);
+  const { beautyCategories = [] } = getState();
+  const defaultCat = beautyCategories.some((c) => c.id === 'skincare')
+    ? 'skincare'
+    : (beautyCategories[0] ? beautyCategories[0].id : OTHER_TAG_ID);
+
   const draft = {
     name: existingItem ? existingItem.name : '',
-    category: existingItem ? existingItem.category : 'skincare',
+    category: existingItem ? existingItem.category : defaultCat,
     status: existingItem ? existingItem.status : 'active',
     level: existingItem ? existingItem.level : 'plenty',
     openedDate: existingItem ? existingItem.openedDate : getTodayISO(),
@@ -183,7 +366,7 @@ export function openBeautyModal(existingItem = null) {
       const row1 = document.createElement('div');
       row1.className = 'form-row-2';
 
-      catSelect = makeSelect(BEAUTY_CATEGORIES, draft.category);
+      catSelect = makeSelect(beautyCategories, draft.category);
       statusSelect = makeSelect(BEAUTY_STATUSES, draft.status);
       statusSelect.addEventListener('change', () => {
         if (statusSelect.value === 'unopened' && !isEdit) {
@@ -279,9 +462,14 @@ export function openBeautyModal(existingItem = null) {
 
 export function openPeriodModal(existingItem = null) {
   const isEdit = Boolean(existingItem);
+  const { periodSpecs = [] } = getState();
+  const defaultSpec = periodSpecs.some((s) => s.id === 'day')
+    ? 'day'
+    : (periodSpecs[0] ? periodSpecs[0].id : OTHER_TAG_ID);
+
   const draft = {
     name: existingItem ? existingItem.name : '',
-    spec: existingItem ? existingItem.spec : 'day',
+    spec: existingItem ? existingItem.spec : defaultSpec,
     quantity: existingItem ? existingItem.quantity : 2,
     unit: existingItem ? existingItem.unit : '包',
     safetyStock: existingItem ? existingItem.safetyStock : 1,
@@ -312,7 +500,7 @@ export function openPeriodModal(existingItem = null) {
       const row1 = document.createElement('div');
       row1.className = 'form-row-2';
 
-      specSelect = makeSelect(PERIOD_SPECS, draft.spec);
+      specSelect = makeSelect(periodSpecs, draft.spec);
       unitSelect = makeSelect(PERIOD_UNITS, draft.unit);
       row1.append(
         makeField('規格標籤', specSelect),

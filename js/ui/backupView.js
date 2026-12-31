@@ -1,4 +1,4 @@
-// Backup View: Export (vanity-box-backup-YYYY-MM-DD.json), Import (Merge/Replace), Sample Data & Clear
+// Backup & Settings View: Export, Import (Backwards-Compatible), Tag Managers, Sample Data & Clear
 import { ICONS } from '../constants.js';
 import { exportBackupJSON, parseBackupText } from '../storage.js';
 import {
@@ -9,7 +9,7 @@ import {
   loadSampleData,
   recordBackupExported
 } from '../store.js';
-import { openConfirmModal } from './modal.js';
+import { openConfirmModal, openTagManagerModal } from './modal.js';
 import { showToast } from './toast.js';
 
 let pendingImport = null;
@@ -51,7 +51,38 @@ export function renderBackupView(container) {
   });
   container.appendChild(summary);
 
-  // 2. Export Card
+  // 2. Custom Categories & Specs Quick Access
+  const tagCard = document.createElement('div');
+  tagCard.className = 'panel-card';
+
+  const tagTitle = document.createElement('h2');
+  tagTitle.className = 'panel-title';
+  tagTitle.innerHTML = `${ICONS.sliders}<span>自訂分類與規格標籤</span>`;
+
+  const tagDesc = document.createElement('p');
+  tagDesc.className = 'panel-desc';
+  tagDesc.textContent = '可自由新增、重新命名或刪除分類與規格標籤；刪除底下仍有品項的標籤時，既有品項會自動歸入「其他」，不遺失資料。';
+
+  const tagActions = document.createElement('div');
+  tagActions.className = 'panel-actions';
+
+  const beautyCatBtn = document.createElement('button');
+  beautyCatBtn.type = 'button';
+  beautyCatBtn.className = 'btn btn-secondary btn-sm';
+  beautyCatBtn.textContent = `管理彩妝分類（${state.beautyCategories.length}）`;
+  beautyCatBtn.addEventListener('click', () => openTagManagerModal('beauty'));
+
+  const periodSpecBtn = document.createElement('button');
+  periodSpecBtn.type = 'button';
+  periodSpecBtn.className = 'btn btn-secondary btn-sm';
+  periodSpecBtn.textContent = `管理生理期規格（${state.periodSpecs.length}）`;
+  periodSpecBtn.addEventListener('click', () => openTagManagerModal('period'));
+
+  tagActions.append(beautyCatBtn, periodSpecBtn);
+  tagCard.append(tagTitle, tagDesc, tagActions);
+  container.appendChild(tagCard);
+
+  // 3. Export Card
   const exportCard = document.createElement('div');
   exportCard.className = 'panel-card';
 
@@ -61,7 +92,7 @@ export function renderBackupView(container) {
 
   const expDesc = document.createElement('p');
   expDesc.className = 'panel-desc';
-  expDesc.textContent = '所有資料完全儲存在本機瀏覽器 localStorage，零聯網、不上傳任何雲端。匯出檔名固定為 vanity-box-backup-YYYY-MM-DD.json，方便手機與電腦間搬運。';
+  expDesc.textContent = '所有資料（含自訂分類、規格標籤、品項與空瓶留存）完全儲存在本機 localStorage，零聯網、不上傳雲端。檔名固定為 vanity-box-backup-YYYY-MM-DD.json。';
 
   const remLine = document.createElement('p');
   remLine.className = 'backup-reminder-inline';
@@ -96,7 +127,7 @@ export function renderBackupView(container) {
   exportCard.append(expTitle, expDesc, remLine, updatedLine, expActions);
   container.appendChild(exportCard);
 
-  // 3. Import Card
+  // 4. Import Card
   const importCard = document.createElement('div');
   importCard.className = 'panel-card';
 
@@ -106,7 +137,7 @@ export function renderBackupView(container) {
 
   const impDesc = document.createElement('p');
   impDesc.className = 'panel-desc';
-  impDesc.textContent = '選擇先前匯出的備份檔（向下相容舊版格式），讀取後可選擇「合併匯入」或「覆蓋目前資料」。';
+  impDesc.textContent = '選擇先前匯出的備份檔（完全向下相容未含自訂分類的舊版備份），讀取後可選擇「合併匯入」或「覆蓋目前資料」。';
 
   const fileInput = document.createElement('input');
   fileInput.type = 'file';
@@ -159,7 +190,7 @@ export function renderBackupView(container) {
 
     const p2 = document.createElement('p');
     const expStr = pendingImport.exportedAt ? `（匯出於 ${formatLocalTime(pendingImport.exportedAt)}）` : '';
-    p2.textContent = `包含 ${pendingImport.state.beautyItems.length} 件彩妝保養、${pendingImport.state.periodItems.length} 種生理期用品${expStr}`;
+    p2.textContent = `包含 ${pendingImport.state.beautyItems.length} 件彩妝保養、${pendingImport.state.periodItems.length} 種生理期用品、${pendingImport.state.beautyCategories.length} 個分類、${pendingImport.state.periodSpecs.length} 個規格${expStr}`;
 
     const pActions = document.createElement('div');
     pActions.className = 'panel-actions';
@@ -200,7 +231,7 @@ export function renderBackupView(container) {
 
   container.appendChild(importCard);
 
-  // 4. Other Management Options
+  // 5. Other Management Options
   const otherCard = document.createElement('div');
   otherCard.className = 'panel-card';
 

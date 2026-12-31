@@ -1,5 +1,5 @@
-// Period Essentials View: Specs, Quantity Stepper (-1 / +1) & Safety Stock Line
-import { ICONS, PERIOD_SPECS, labelOf } from '../constants.js';
+// Period Essentials View: Custom Specs, Quantity Stepper (-1 / +1) & Safety Stock Line
+import { ICONS, labelOf } from '../constants.js';
 import {
   adjustPeriodQuantity,
   deletePeriodItem,
@@ -7,14 +7,18 @@ import {
   isPeriodLowStock,
   loadSampleData
 } from '../store.js';
-import { openConfirmModal, openPeriodModal } from './modal.js';
+import { openConfirmModal, openPeriodModal, openTagManagerModal } from './modal.js';
 import { showToast } from './toast.js';
 
 let selectedSpec = 'all';
 
 export function renderPeriodView(container) {
-  const { periodItems = [] } = getState();
+  const { periodItems = [], periodSpecs = [] } = getState();
   container.innerHTML = '';
+
+  if (selectedSpec !== 'all' && !periodSpecs.some((s) => s.id === selectedSpec)) {
+    selectedSpec = 'all';
+  }
 
   const lowCount = periodItems.filter(isPeriodLowStock).length;
   const totalPacks = periodItems.filter((i) => i.unit === '包').reduce((sum, i) => sum + i.quantity, 0);
@@ -63,16 +67,22 @@ export function renderPeriodView(container) {
     addBtn.textContent = '新增第一項用品';
     addBtn.addEventListener('click', () => openPeriodModal(null));
 
+    const manageBtn = document.createElement('button');
+    manageBtn.type = 'button';
+    manageBtn.className = 'btn btn-secondary btn-sm';
+    manageBtn.textContent = '管理規格';
+    manageBtn.addEventListener('click', () => openTagManagerModal('period'));
+
     const sampleBtn = document.createElement('button');
     sampleBtn.type = 'button';
-    sampleBtn.className = 'btn btn-secondary btn-sm';
+    sampleBtn.className = 'btn btn-ghost btn-sm';
     sampleBtn.textContent = '載入範例資料試用';
     sampleBtn.addEventListener('click', () => {
       loadSampleData();
       showToast('已載入範例資料');
     });
 
-    actions.append(addBtn, sampleBtn);
+    actions.append(addBtn, manageBtn, sampleBtn);
     empty.appendChild(actions);
     container.appendChild(empty);
     return;
@@ -83,7 +93,7 @@ export function renderPeriodView(container) {
   filterRow.className = 'filter-row';
   const specPills = [
     { id: 'all', label: '全部', count: periodItems.length },
-    ...PERIOD_SPECS.map((s) => ({
+    ...periodSpecs.map((s) => ({
       id: s.id,
       label: s.label,
       count: periodItems.filter((i) => i.spec === s.id).length
@@ -93,13 +103,27 @@ export function renderPeriodView(container) {
     const pill = document.createElement('button');
     pill.type = 'button';
     pill.className = `pill${selectedSpec === opt.id ? ' is-active' : ''}`;
-    pill.innerHTML = `${opt.label} <span class="pill-count">${opt.count}</span>`;
+    const lblSpan = document.createElement('span');
+    lblSpan.textContent = opt.label;
+    const cntSpan = document.createElement('span');
+    cntSpan.className = 'pill-count';
+    cntSpan.textContent = String(opt.count);
+    pill.append(lblSpan, cntSpan);
     pill.addEventListener('click', () => {
       selectedSpec = opt.id;
       renderPeriodView(container);
     });
     filterRow.appendChild(pill);
   });
+
+  const manageSpecBtn = document.createElement('button');
+  manageSpecBtn.type = 'button';
+  manageSpecBtn.className = 'pill-manage';
+  manageSpecBtn.id = 'manage-period-specs-btn';
+  manageSpecBtn.innerHTML = `${ICONS.sliders}<span>管理規格</span>`;
+  manageSpecBtn.addEventListener('click', () => openTagManagerModal('period'));
+  filterRow.appendChild(manageSpecBtn);
+
   container.appendChild(filterRow);
 
   // 3. Period Item Cards
@@ -147,7 +171,7 @@ export function renderPeriodView(container) {
 
     const specTag = document.createElement('span');
     specTag.className = 'tag tag-accent';
-    specTag.textContent = labelOf(PERIOD_SPECS, item.spec);
+    specTag.textContent = labelOf(periodSpecs, item.spec);
     badges.appendChild(specTag);
 
     if (isLow) {
